@@ -120,7 +120,7 @@ router.post('/scan', limiter, requireAuth, async (req, res) => {
     receiptQ.create.run(
       receipt.id, receipt.user_id, receipt.merchant, receipt.date,
       receipt.total, receipt.tax, receipt.tip, receipt.currency,
-      receipt.category, null, receipt.payment_method, receipt.items,
+      receipt.category, receipt.payment_method, receipt.items,
       receipt.notes, receipt.is_business, receipt.is_deductible,
       receipt.image_base64, receipt.raw_text, receipt.confidence
     );
@@ -156,11 +156,20 @@ router.get('/history', requireAuth, (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
 });
 
+// GET /scan/search?q= — must be before /:id to avoid route shadowing
+router.get('/search', requireAuth, (req, res) => {
+  try {
+    const rawQ = String(req.query.q || '').substring(0, 100).replace(/[%_]/g, '');
+    const q = '%' + rawQ + '%';
+    const results = receiptQ.search.all(req.user.id, q, q, q);
+    res.json({ results });
+  } catch(e) { res.status(500).json({ error: 'Failed' }); }
+});
+
 // GET /scan/:id
 router.get('/:id', requireAuth, (req, res) => {
   try {
     if (!/^[0-9a-f-]{36}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid receipt ID' });
-    if (!/^[0-9a-f-]{36}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
     const receipt = receiptQ.byId.get(req.params.id, req.user.id);
     if (!receipt) return res.status(404).json({ error: 'Receipt not found' });
     res.json({ receipt: { ...receipt, items: JSON.parse(receipt.items || '[]') } });
@@ -196,16 +205,6 @@ router.delete('/:id', requireAuth, (req, res) => {
     if (!/^[0-9a-f-]{36}$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid receipt ID' });
     receiptQ.delete.run(req.params.id, req.user.id);
     res.json({ ok: true });
-  } catch(e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-// GET /scan/search?q=
-router.get('/search', requireAuth, (req, res) => {
-  try {
-    const rawQ = String(req.query.q || '').substring(0, 100).replace(/[%_]/g, ''); // cap length, escape wildcards
-    const q = '%' + rawQ + '%';
-    const results = receiptQ.search.all(req.user.id, q, q, q);
-    res.json({ results });
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
 });
 

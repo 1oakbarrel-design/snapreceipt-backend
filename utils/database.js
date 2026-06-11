@@ -13,6 +13,7 @@ db.exec(`
     business_name TEXT,
     currency TEXT DEFAULT 'USD',
     is_pro INTEGER DEFAULT 0,
+    is_admin INTEGER DEFAULT 0,
     plan TEXT DEFAULT 'free',
     stripe_customer_id TEXT,
     stripe_subscription_id TEXT,
@@ -123,6 +124,9 @@ const rtQ = {
   use: db.prepare('UPDATE refresh_tokens SET used=1 WHERE id=?'),
   revokeAll: db.prepare('UPDATE refresh_tokens SET used=1 WHERE user_id=?'),
 };
+
+// Safe migrations for existing installs
+try { db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"); } catch(e) {}
 
 // Seed system categories
 try {
